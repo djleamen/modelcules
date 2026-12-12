@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import MoleculeViewer from './components/MoleculeViewer';
 import InputForm from './components/InputForm';
 import { ChemicalIdentifiers } from './types/molecule';
@@ -10,21 +10,27 @@ import HistoryFavouritesPanel from './components/HistoryFavouritesPanel';
 
 type PanelTab = 'search' | 'history' | 'favourites';
 
+const EMPTY_IDENTIFIERS: ChemicalIdentifiers = {
+  iupacName: '',
+  casNumber: '',
+  chemSpider: '',
+  echaInfoCard: '',
+  ecNumber: '',
+  eNumber: '',
+  pubchemCID: '',
+  rtecsNumber: '',
+  unii: '',
+  compToxDashboard: '',
+  inchi: '',
+  smiles: ''
+};
+
+// Wait for a pause in typing before querying the local DB / PubChem / CACTUS,
+// so a word doesn't trigger one lookup (and one history entry) per keystroke.
+const LOOKUP_DEBOUNCE_MS = 400;
+
 function App() {
-  const [identifiers, setIdentifiers] = useState<ChemicalIdentifiers>({
-    iupacName: '',
-    casNumber: '',
-    chemSpider: '',
-    echaInfoCard: '',
-    ecNumber: '',
-    eNumber: '',
-    pubchemCID: '',
-    rtecsNumber: '',
-    unii: '',
-    compToxDashboard: '',
-    inchi: '',
-    smiles: ''
-  });
+  const [identifiers, setIdentifiers] = useState<ChemicalIdentifiers>(EMPTY_IDENTIFIERS);
 
   const [isPanelOpen, setIsPanelOpen] = useState(true);
   const [activeTab, setActiveTab] = useState<PanelTab>('search');
@@ -37,20 +43,7 @@ function App() {
   const { favourites, isFavourite, toggleFavourite, clearFavourites } = useFavourites();
 
   const clearIdentifiers = useCallback(() => {
-    setIdentifiers({
-      iupacName: '',
-      casNumber: '',
-      chemSpider: '',
-      echaInfoCard: '',
-      ecNumber: '',
-      eNumber: '',
-      pubchemCID: '',
-      rtecsNumber: '',
-      unii: '',
-      compToxDashboard: '',
-      inchi: '',
-      smiles: ''
-    });
+    setIdentifiers(EMPTY_IDENTIFIERS);
     setSourceField(null);
   }, []);
 
@@ -85,10 +78,25 @@ function App() {
     return { error: 'No identifiers found' };
   }, []);
 
-  const handleInputChange = useCallback(async (field: keyof ChemicalIdentifiers, value: string) => {
+  // Every edit bumps lookupSeq; a lookup only applies its result if it is
+  // still the latest one, so a slow response for "caffein" can't land after
+  // the result for "caffeine".
+  const lookupSeq = useRef(0);
+  const lookupTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const cancelPendingLookup = useCallback(() => {
+    clearTimeout(lookupTimer.current);
+    lookupSeq.current++;
+    setIsLookingUp(false);
+  }, []);
+
+  useEffect(() => () => clearTimeout(lookupTimer.current), []);
+
+  const handleInputChange = useCallback((field: keyof ChemicalIdentifiers, value: string) => {
     setLookupError(null);
     setLookupSource(null);
-    
+    cancelPendingLookup();
+
     if (!value.trim()) {
       if (field === sourceField) {
         clearIdentifiers();
@@ -98,64 +106,61 @@ function App() {
       return;
     }
 
+    // Only the source field is editable, so an edit is a new query. Drop the
+    // previous molecule's auto-filled values; otherwise the viewer (which
+    // prefers smiles/inchi) keeps rendering the old molecule and the history
+    // entry mixes identifiers from both.
+    const query: ChemicalIdentifiers = { ...EMPTY_IDENTIFIERS, [field]: value };
     setSourceField(field);
-    setIdentifiers(prev => ({ ...prev, [field]: value }));
-
+    setIdentifiers(query);
     setIsLookingUp(true);
-    try {
-      cleanExpiredCache();
-      
-      const result = await performLookup(field, value);
-      
-      if (result.error) {
-        setLookupError(result.error);
-        console.warn('Lookup failed:', result.error);
-      } else if (result.identifiers) {
-        setLookupSource(result.source || null);
-        const merged = { ...identifiers, ...result.identifiers, [field]: value };
-        setIdentifiers(prev => ({
-          ...prev,
-          ...result.identifiers,
-          [field]: value
-        }));
-        addHistoryEntry(merged);
+
+    const requestId = lookupSeq.current;
+    lookupTimer.current = setTimeout(async () => {
+      try {
+        cleanExpiredCache();
+
+        const result = await performLookup(field, value);
+        if (requestId !== lookupSeq.current) return;
+
+        if (result.error) {
+          setLookupError(result.error);
+          console.warn('Lookup failed:', result.error);
+        } else if (result.identifiers) {
+          const merged: ChemicalIdentifiers = { ...query, ...result.identifiers, [field]: value };
+          setLookupSource(result.source || null);
+          setIdentifiers(merged);
+          addHistoryEntry(merged);
+        }
+      } catch (error) {
+        if (requestId !== lookupSeq.current) return;
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+        setLookupError(errorMessage);
+        console.error('Error looking up identifiers:', error);
+      } finally {
+        if (requestId === lookupSeq.current) {
+          setIsLookingUp(false);
+        }
       }
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-      setLookupError(errorMessage);
-      console.error('Error looking up identifiers:', error);
-    } finally {
-      setIsLookingUp(false);
-    }
-  }, [sourceField, clearIdentifiers, performLookup, addHistoryEntry, identifiers]);
+    }, LOOKUP_DEBOUNCE_MS);
+  }, [sourceField, clearIdentifiers, cancelPendingLookup, performLookup, addHistoryEntry]);
 
   const restoreEntry = useCallback((restoredIdentifiers: ChemicalIdentifiers) => {
+    cancelPendingLookup();
     setIdentifiers(restoredIdentifiers);
     setSourceField(null);
     setLookupError(null);
     setLookupSource(null);
     setActiveTab('search');
-  }, []);
+  }, [cancelPendingLookup]);
 
   const handleClearAll = useCallback(() => {
-    setIdentifiers({
-      iupacName: '',
-      casNumber: '',
-      chemSpider: '',
-      echaInfoCard: '',
-      ecNumber: '',
-      eNumber: '',
-      pubchemCID: '',
-      rtecsNumber: '',
-      unii: '',
-      compToxDashboard: '',
-      inchi: '',
-      smiles: ''
-    });
+    cancelPendingLookup();
+    setIdentifiers(EMPTY_IDENTIFIERS);
     setSourceField(null);
     setLookupError(null);
     setLookupSource(null);
-  }, []);
+  }, [cancelPendingLookup]);
 
   // Get the first non-empty identifier for molecule rendering
   const currentMolecule = useMemo(() => {
