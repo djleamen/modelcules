@@ -105,7 +105,7 @@ InputForm → identifierLookup → Local DB → PubChem API → moleculeParser �
 ## 🚀 Getting Started
 
 ### **Prerequisites**
-- Node.js 20.19+ or 22.12+ (required by Vite 8)
+- Node.js 20.19+ (20.x), 22.13+ (22.x), or 24+ (required by Vite 8 and ESLint 10)
 - npm or yarn package manager
 
 ### **Installation**
