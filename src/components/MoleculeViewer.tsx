@@ -16,6 +16,10 @@ const MoleculeViewer: React.FC<MoleculeViewerProps> = ({ molecule, allIdentifier
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // Set when the inputs change again; a parse that finishes after that is
+    // for a molecule the user has moved on from and must not be shown.
+    let stale = false;
+
     const loadMolecule = async () => {
       if (!molecule?.value.trim()) {
         setMolecule3D(null);
@@ -28,18 +32,23 @@ const MoleculeViewer: React.FC<MoleculeViewerProps> = ({ molecule, allIdentifier
 
       try {
         const result = await parseMolecule(molecule.type, molecule.value, allIdentifiers);
+        if (stale) return;
         setMolecule3D(result);
       } catch (err) {
+        if (stale) return;
         setError(err instanceof Error ? err.message : 'Failed to parse molecule');
         setMolecule3D(null);
       } finally {
-        setLoading(false);
+        if (!stale) setLoading(false);
       }
     };
 
     // Debounce the parsing to avoid too many requests while typing
     const timeoutId = setTimeout(loadMolecule, 300);
-    return () => clearTimeout(timeoutId);
+    return () => {
+      stale = true;
+      clearTimeout(timeoutId);
+    };
   }, [molecule, allIdentifiers]);
 
   if (!molecule?.value.trim()) {
