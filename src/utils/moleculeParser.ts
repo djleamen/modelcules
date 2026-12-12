@@ -28,25 +28,28 @@ type PubChemCompound = {
 const PUBCHEM_BASE_URL = 'https://pubchem.ncbi.nlm.nih.gov/rest/pug';
 const parseCache = new Map<string, Promise<Molecule3D>>();
 
+// Keyed like getIdentifierKey: SMILES exactly as written (case is
+// meaningful: 'c1ccccc1' is benzene, 'C1CCCCC1' is cyclohexane), everything
+// else lowercased.
 const COMMON_OFFLINE_FALLBACKS: Record<string, Molecule3D> = {
-  'smiles:o': createWater(),
-  'smiles:c': createMethane(),
-  'smiles:n': createAmmonia(),
-  'smiles:o=c=o': createCarbonDioxide(),
+  'smiles:O': createWater(),
+  'smiles:C': createMethane(),
+  'smiles:N': createAmmonia(),
+  'smiles:O=C=O': createCarbonDioxide(),
   'smiles:c1ccccc1': createBenzene(),
-  'smiles:cco': createEthanol(),
-  'iupacname:water': createWater(),
-  'iupacname:methane': createMethane(),
-  'iupacname:ammonia': createAmmonia(),
-  'iupacname:carbon dioxide': createCarbonDioxide(),
-  'iupacname:benzene': createBenzene(),
-  'iupacname:ethanol': createEthanol(),
-  'casnumber:7732-18-5': createWater(),
-  'casnumber:74-82-8': createMethane(),
-  'casnumber:7664-41-7': createAmmonia(),
-  'casnumber:124-38-9': createCarbonDioxide(),
-  'casnumber:71-43-2': createBenzene(),
-  'casnumber:64-17-5': createEthanol()
+  'smiles:CCO': createEthanol(),
+  'iupacName:water': createWater(),
+  'iupacName:methane': createMethane(),
+  'iupacName:ammonia': createAmmonia(),
+  'iupacName:carbon dioxide': createCarbonDioxide(),
+  'iupacName:benzene': createBenzene(),
+  'iupacName:ethanol': createEthanol(),
+  'casNumber:7732-18-5': createWater(),
+  'casNumber:74-82-8': createMethane(),
+  'casNumber:7664-41-7': createAmmonia(),
+  'casNumber:124-38-9': createCarbonDioxide(),
+  'casNumber:71-43-2': createBenzene(),
+  'casNumber:64-17-5': createEthanol()
 };
 
 const ATOMIC_NUMBER_TO_SYMBOL = new Map<number, string>([
@@ -327,8 +330,7 @@ async function fetchJson(url: string): Promise<unknown> {
 
 function findOfflineFallback(candidates: IdentifierInput[]): Molecule3D | null {
   for (const candidate of candidates) {
-    const key = `${candidate.type}:${candidate.value.trim().toLowerCase()}`;
-    const fallback = COMMON_OFFLINE_FALLBACKS[key];
+    const fallback = COMMON_OFFLINE_FALLBACKS[getIdentifierKey(candidate.type, candidate.value)];
     if (fallback) {
       return fallback;
     }
