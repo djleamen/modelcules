@@ -11,7 +11,7 @@ Modelcules is a sophisticated web application for visualizing 3D molecular struc
 ### 🔍 **Multi-Database Chemical Lookup**
 - **Comprehensive Identifier Support**: IUPAC, CAS numbers, PubChem CIDs, SMILES, InChI, UNII codes, and more
 - **Multi-Database Integration**: PubChem API and NCI/CACTUS with intelligent failover
-- **Local Database**: Fast lookup for 50+ common compounds (caffeine, aspirin, glucose, etc.)
+- **Local Database**: Instant lookup for 17 common compounds (water, caffeine, aspirin, glucose, etc.)
 - **Smart Caching**: 1-hour TTL with automatic cleanup to minimize API calls
 - **Input Validation**: Pre-validation to prevent unnecessary database queries
 - **Confidence Scoring**: Quality assessment of lookup results
@@ -27,8 +27,8 @@ Modelcules is a sophisticated web application for visualizing 3D molecular struc
 ### 🧠 **Intelligent Parsing System**
 - **Multi-Format Support**: SMILES, InChI, IUPAC names, CAS numbers, PubChem CIDs
 - **Fallback Mechanisms**: Automatic fallback from unknown CIDs to SMILES/InChI
-- **Structure Library**: Hand-crafted 3D coordinates for complex molecules
-- **Dynamic Molecular Assembly**: Algorithmic generation for simple compounds
+- **PubChem Conformers**: 3D coordinates from PubChem records, with a 2D fallback when no conformer exists
+- **Offline Fallback**: Built-in coordinates for six common molecules (water, methane, ammonia, carbon dioxide, benzene, ethanol) when PubChem can't be reached
 
 ### 🎯 **User Experience**
 - **Real-time Auto-population**: Enter any identifier and watch other fields fill automatically
@@ -36,6 +36,7 @@ Modelcules is a sophisticated web application for visualizing 3D molecular struc
 - **Error Handling**: User-friendly error messages with suggestions
 - **Loading States**: Smooth loading animations during API calls
 - **Responsive UI**: Clean, modern interface with Tailwind CSS
+- **History & Favourites**: The last 50 lookups and any starred molecules are kept in `localStorage` and can be restored from the panel
 
 ## 🏗️ Architecture
 
@@ -54,14 +55,19 @@ React 18 + TypeScript
 src/
 ├── components/           # React Components
 │   ├── AtomTooltip.tsx      # Atom information display
+│   ├── HistoryFavouritesPanel.tsx # History and favourites tabs
 │   ├── InputForm.tsx        # Chemical identifier input form
 │   ├── Molecule3DComponent.tsx  # 3D molecule renderer
 │   └── MoleculeViewer.tsx   # Main visualization container
+├── hooks/               # React hooks
+│   ├── useFavourites.ts     # Starred molecules (localStorage)
+│   └── useMoleculeHistory.ts # Recent lookups (localStorage, max 50)
 ├── types/               # TypeScript Definitions
 │   └── molecule.ts         # Chemical data structures
 ├── utils/               # Core Logic
 │   ├── identifierLookup.ts # Multi-database lookup system
-│   └── moleculeParser.ts   # SMILES/structure parsing
+│   ├── moleculeParser.ts   # Structure loading (PubChem records + offline fallback)
+│   └── storage.ts          # localStorage helpers for history/favourites
 ├── App.tsx             # Main application component
 └── main.tsx           # Application entry point
 ```
@@ -99,7 +105,7 @@ InputForm → identifierLookup → Local DB → PubChem API → moleculeParser �
 ## 🚀 Getting Started
 
 ### **Prerequisites**
-- Node.js 18+ 
+- Node.js 20.19+ or 22.12+ (required by Vite 8)
 - npm or yarn package manager
 
 ### **Installation**
@@ -151,7 +157,7 @@ npm run preview
 - **Offline Safety Net**: Keeps a small built-in fallback set for common molecules when network lookup fails
 
 ### **Database Integration**
-- **Local Database**: 50+ common compounds for instant lookup
+- **Local Database**: 17 common compounds for instant lookup
 - **PubChem API**: Millions of chemical compounds
 - **NCI/CACTUS**: Structure conversion and validation
 - **Intelligent Failover**: Automatic fallback between databases
@@ -167,16 +173,15 @@ npm run preview
    - Potential for hitting PubChem/NCI rate limits
    - No retry strategies for failed requests
 
-4. **Browser Compatibility**: Limited testing on older browsers
+3. **Browser Compatibility**: Limited testing on older browsers
    - WebGL requirements for 3D rendering
    - Modern JavaScript features may not work on legacy browsers
 
-5. **Performance Issues**: 
+4. **Performance Issues**: 
    - Large molecules (>100 atoms) may cause rendering lag
    - No Level-of-Detail (LOD) optimization for complex structures
 
 ### **UX/UI Limitations**
-- No search history or favorites system
 - Limited keyboard shortcuts
 - No full-screen mode for 3D viewer
 - No export functionality (screenshots, models)
@@ -186,7 +191,6 @@ npm run preview
 ### **High Priority**
 - [ ] **Local Structure Generation**: Add openchemlib or RDKit-JS for fully offline parsing/generation
 - [ ] **Coordinate Robustness**: Add alternate conformer sources when PubChem lacks 3D records
-- [ ] **Search History**: Local storage for recently viewed molecules
 - [ ] **Export Features**: PNG/SVG export, 3D model download
 - [ ] **Performance Optimization**: Level-of-detail rendering for large molecules
 
