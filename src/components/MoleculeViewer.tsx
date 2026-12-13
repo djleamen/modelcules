@@ -8,14 +8,22 @@ import { parseMolecule } from '../utils/moleculeParser';
 interface MoleculeViewerProps {
   molecule: MoleculeData | null;
   allIdentifiers?: Partial<ChemicalIdentifiers>;
+  /**
+   * The identifiers are still being resolved. Parsing waits until they
+   * settle; otherwise the raw query is fetched and parsed, then thrown away
+   * when the lookup fills in a SMILES/InChI moments later.
+   */
+  pending?: boolean;
 }
 
-const MoleculeViewer: React.FC<MoleculeViewerProps> = ({ molecule, allIdentifiers }) => {
+const MoleculeViewer: React.FC<MoleculeViewerProps> = ({ molecule, allIdentifiers, pending = false }) => {
   const [molecule3D, setMolecule3D] = useState<Molecule3D | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (pending) return;
+
     // Set when the inputs change again; a parse that finishes after that is
     // for a molecule the user has moved on from and must not be shown.
     let stale = false;
@@ -24,11 +32,9 @@ const MoleculeViewer: React.FC<MoleculeViewerProps> = ({ molecule, allIdentifier
       if (!molecule?.value.trim()) {
         setMolecule3D(null);
         setError(null);
+        setLoading(false);
         return;
       }
-
-      setLoading(true);
-      setError(null);
 
       try {
         const result = await parseMolecule(molecule.type, molecule.value, allIdentifiers);
@@ -43,13 +49,20 @@ const MoleculeViewer: React.FC<MoleculeViewerProps> = ({ molecule, allIdentifier
       }
     };
 
+    // Show the spinner for the debounce too, not only once parsing starts;
+    // otherwise the previous (empty) result flashes "No structure found".
+    if (molecule?.value.trim()) {
+      setLoading(true);
+      setError(null);
+    }
+
     // Debounce the parsing to avoid too many requests while typing
     const timeoutId = setTimeout(loadMolecule, 300);
     return () => {
       stale = true;
       clearTimeout(timeoutId);
     };
-  }, [molecule, allIdentifiers]);
+  }, [molecule, allIdentifiers, pending]);
 
   if (!molecule?.value.trim()) {
     return (
@@ -68,7 +81,7 @@ const MoleculeViewer: React.FC<MoleculeViewerProps> = ({ molecule, allIdentifier
     );
   }
 
-  if (loading) {
+  if (loading || pending) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-linear-to-br from-slate-900 via-blue-900 to-slate-900">
         <div className="text-center">
