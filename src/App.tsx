@@ -178,7 +178,7 @@ function App() {
     <div className="h-screen w-screen overflow-hidden relative">
       {/* Full-screen 3D Viewer */}
       <div className="absolute inset-0">
-        <MoleculeViewer molecule={currentMolecule} allIdentifiers={identifiers} />
+        <MoleculeViewer molecule={currentMolecule} allIdentifiers={identifiers} pending={isLookingUp} />
       </div>
 
       {/* Header with Title */}
