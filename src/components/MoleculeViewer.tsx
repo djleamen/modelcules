@@ -64,7 +64,9 @@ const MoleculeViewer: React.FC<MoleculeViewerProps> = ({ molecule, allIdentifier
     };
   }, [molecule, allIdentifiers, pending]);
 
-  if (!molecule?.value.trim()) {
+  // A lookup can be pending with no renderable identifier yet (e.g. a UNII,
+  // which the viewer cannot parse itself), so show the spinner, not the welcome.
+  if (!molecule?.value.trim() && !pending) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-linear-to-br from-slate-900 via-blue-900 to-slate-900">
         <div className="text-center px-6 max-w-md">
