@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { molecularFormula, molecularWeight } from './moleculeProperties';
 import { Atom } from '../types/molecule';
 
@@ -27,6 +27,18 @@ describe('molecularFormula', () => {
     expect(molecularFormula(atoms('O', 'H', 'H'))).toBe('H2O');
     expect(molecularFormula(atoms('N', 'H', 'H', 'H'))).toBe('H3N');
     expect(molecularFormula(atoms('Cl', 'Na'))).toBe('ClNa');
+  });
+
+  describe('in a browser with Hungarian collation', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('still sorts symbols alphabetically', () => {
+      const compare = String.prototype.localeCompare;
+      vi.spyOn(String.prototype, 'localeCompare').mockImplementation(function (this: string, that: string) {
+        return compare.call(this, that, 'hu');
+      });
+      expect(molecularFormula(atoms('Cs', 'Cu', 'Cl', 'Cl', 'Cl'))).toBe('Cl3CsCu');
+    });
   });
 
   it('ignores isotope labels, like PubChem', () => {

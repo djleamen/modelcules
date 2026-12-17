@@ -76,7 +76,9 @@ export function molecularFormula(atoms: Atom[]): string | null {
       const diff = rank(a) - rank(b);
       if (diff !== 0) return diff;
     }
-    return a.localeCompare(b);
+    // Code-point order, not localeCompare: Hill order must not depend on the
+    // browser's locale (Hungarian collation puts Cs after Cu).
+    return a < b ? -1 : a > b ? 1 : 0;
   });
 
   return order
