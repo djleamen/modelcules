@@ -1,9 +1,10 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Text } from '@react-three/drei';
 import { MoleculeData, Molecule3D, ChemicalIdentifiers } from '../types/molecule';
 import Molecule3DComponent from './Molecule3DComponent';
 import { parseMolecule } from '../utils/moleculeParser';
+import { molecularFormula, molecularWeight } from '../utils/moleculeProperties';
 
 interface MoleculeViewerProps {
   molecule: MoleculeData | null;
@@ -20,6 +21,31 @@ const MoleculeViewer: React.FC<MoleculeViewerProps> = ({ molecule, allIdentifier
   const [molecule3D, setMolecule3D] = useState<Molecule3D | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  // Some browsers (e.g. iPhone Safari) cannot put a non-video element in
+  // fullscreen; hide the button there instead of offering one that does nothing.
+  const canFullscreen = typeof document !== 'undefined' && document.fullscreenEnabled;
+
+  useEffect(() => {
+    // Track the real state, so leaving with Esc or the browser UI updates the button.
+    const onChange = () => setIsFullscreen(document.fullscreenElement === viewerRef.current && viewerRef.current !== null);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else {
+      viewerRef.current?.requestFullscreen().catch((err: unknown) => {
+        console.warn('Could not enter fullscreen:', err);
+      });
+    }
+  }, []);
+
+  const formula = useMemo(() => (molecule3D ? molecularFormula(molecule3D.atoms) : null), [molecule3D]);
+  const weight = useMemo(() => (molecule3D ? molecularWeight(molecule3D.atoms) : null), [molecule3D]);
 
   useEffect(() => {
     if (pending) return;
@@ -127,7 +153,7 @@ const MoleculeViewer: React.FC<MoleculeViewerProps> = ({ molecule, allIdentifier
   }
 
   return (
-    <div className="w-full h-full relative">
+    <div ref={viewerRef} className="w-full h-full relative">
       <Canvas
         camera={{ position: [10, 10, 10], fov: 50 }}
         style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #0f172a 100%)' }}
@@ -162,8 +188,32 @@ const MoleculeViewer: React.FC<MoleculeViewerProps> = ({ molecule, allIdentifier
         </Suspense>
       </Canvas>
       
+      {canFullscreen && (
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          className="absolute bottom-4 left-4 bg-black/40 hover:bg-black/60 backdrop-blur-xs text-white p-2 rounded-lg transition-colors"
+          aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'}
+          title={isFullscreen ? 'Exit full screen (Esc)' : 'Full screen'}
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            {isFullscreen ? (
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 4v5H4m11-5v5h5M9 20v-5H4m11 5v-5h5" />
+            ) : (
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5" />
+            )}
+          </svg>
+        </button>
+      )}
+
       {/* Info overlay */}
       <div className="absolute bottom-4 right-4 bg-black/40 backdrop-blur-xs text-white px-4 py-2 rounded-lg">
+        {formula && (
+          <p className="text-sm font-medium" aria-label={`Formula ${formula}`}>
+            {formula.split(/(\d+)/).map((part, i) => (/^\d+$/.test(part) ? <sub key={i}>{part}</sub> : part))}
+            {weight !== null && <span className="font-normal text-white/80"> · {weight.toFixed(2)} g/mol</span>}
+          </p>
+        )}
         <p className="text-sm">{molecule3D.atoms.length} atoms, {molecule3D.bonds.length} bonds</p>
         <p className="text-xs text-white/80 mt-1">Drag to rotate • Scroll to zoom • Right-click to pan</p>
       </div>
