@@ -9,6 +9,9 @@ type PubChemCompound = {
   atoms?: {
     aid?: number[];
     element?: number[];
+    // Only atoms with an explicit isotope label are listed, e.g. the two
+    // hydrogens of heavy water: [{ aid: 2, value: 2 }, { aid: 3, value: 2 }].
+    isotope?: Array<{ aid?: number; value?: number }>;
   };
   bonds?: {
     aid1?: number[];
@@ -276,12 +279,21 @@ function compoundToMolecule3D(compound: PubChemCompound): Molecule3D {
     coordinateIndexByAid.set(aid, index);
   });
 
+  const isotopeByAid = new Map<number, number>();
+  for (const { aid, value } of compound.atoms?.isotope ?? []) {
+    if (typeof aid === 'number' && typeof value === 'number' && value > 0) {
+      isotopeByAid.set(aid, value);
+    }
+  }
+
   const atoms = atomIds.map((aid, index) => {
     const coordinateIndex = coordinateIndexByAid.get(aid) ?? index;
     const atomicNumber = atomicNumbers[index];
+    const isotope = isotopeByAid.get(aid);
     return {
       id: index,
       element: toElementSymbol(atomicNumber),
+      ...(isotope === undefined ? {} : { isotope }),
       x: xValues[coordinateIndex] ?? 0,
       y: yValues[coordinateIndex] ?? 0,
       z: zValues[coordinateIndex] ?? 0

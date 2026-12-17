@@ -27,6 +27,8 @@ export interface MoleculeEntry {
 
 export interface Atom {
   element: string;
+  /** Mass number, when the structure labels a specific isotope (2 for deuterium). */
+  isotope?: number;
   x: number;
   y: number;
   z: number;

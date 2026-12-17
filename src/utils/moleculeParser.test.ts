@@ -37,3 +37,31 @@ describe('parseMolecule offline fallback', () => {
     await expect(parseMolecule('iupacName', 'caffeine')).rejects.toThrow(/Unable to parse molecule/);
   });
 });
+
+describe('parseMolecule with a PubChem record', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps isotope labels', async () => {
+    const record = {
+      PC_Compounds: [{
+        atoms: { aid: [1, 2, 3], element: [8, 1, 1], isotope: [{ aid: 2, value: 2 }, { aid: 3, value: 2 }] },
+        bonds: { aid1: [1, 1], aid2: [2, 3], order: [1, 1] },
+        coords: [{ aid: [1, 2, 3], conformers: [{ x: [0, 0.8, -0.8], y: [0, 0.6, 0.6], z: [0, 0, 0] }] }],
+      }],
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => (url.includes('/cids/') ? { IdentifierList: { CID: [24602] } } : record),
+    })));
+
+    const molecule = await parseMolecule('iupacName', 'deuterium oxide');
+    expect(molecule.atoms.map(({ element, isotope }) => ({ element, isotope }))).toEqual([
+      { element: 'O', isotope: undefined },
+      { element: 'H', isotope: 2 },
+      { element: 'H', isotope: 2 },
+    ]);
+    expect(molecule.bonds).toHaveLength(2);
+  });
+});
