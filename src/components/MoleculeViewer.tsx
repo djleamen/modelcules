@@ -206,8 +206,9 @@ const MoleculeViewer: React.FC<MoleculeViewerProps> = ({ molecule, allIdentifier
         </button>
       )}
 
-      {/* Info overlay */}
-      <div className="absolute bottom-4 right-4 bg-black/40 backdrop-blur-xs text-white px-4 py-2 rounded-lg">
+      {/* Info overlay. With the full-screen button in the opposite corner, it
+          stops short of it so it can't cover the button on narrow screens. */}
+      <div className={`absolute bottom-4 right-4 bg-black/40 backdrop-blur-xs text-white px-4 py-2 rounded-lg${canFullscreen ? ' max-w-[calc(100%_-_5rem)]' : ''}`}>
         {formula && (
           <p className="text-sm font-medium" aria-label={`Formula ${formula}`}>
             {formula.split(/(\d+)/).map((part, i) => (/^\d+$/.test(part) ? <sub key={i}>{part}</sub> : part))}
