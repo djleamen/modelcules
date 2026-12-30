@@ -22,6 +22,7 @@ Modelcules is a sophisticated web application for visualizing 3D molecular struc
 - **Van der Waals Radii**: Scientifically accurate atomic sizes
 - **Interactive Controls**: Mouse/touch orbit, zoom, and pan
 - **Bond Visualization**: Single, double, and triple bond representation
+- **Formula & Molecular Weight**: Worked out from the loaded structure and shown in the viewer
 - **Responsive Design**: Adapts to any screen size
 
 ### 🧠 **Intelligent Parsing System**
@@ -67,6 +68,7 @@ src/
 ├── utils/               # Core Logic
 │   ├── identifierLookup.ts # Multi-database lookup system
 │   ├── moleculeParser.ts   # Structure loading (PubChem records + offline fallback)
+│   ├── moleculeProperties.ts # Formula and molecular weight
 │   └── storage.ts          # localStorage helpers for history/favourites
 ├── App.tsx             # Main application component
 └── main.tsx           # Application entry point
@@ -196,7 +198,7 @@ npm run preview
 
 ### **Medium Priority**
 - [ ] **Additional Databases**: ChEMBL, DrugBank, ZINC database integration
-- [ ] **Molecular Properties**: Display molecular weight, formula, properties
+- [ ] **Molecular Properties**: Show more than formula and molecular weight
 - [ ] **Animation System**: Molecular vibrations, conformational changes
 - [ ] **Comparison Mode**: Side-by-side molecule comparison
 - [ ] **Mobile Optimization**: Touch-friendly controls and responsive design
@@ -216,6 +218,7 @@ npm run dev      # Start development server
 npm run build    # Build for production  
 npm run preview  # Preview production build
 npm run lint     # Run ESLint
+npm test         # Run the unit tests (Vitest)
 ```
 
 ### **Key Technologies**
